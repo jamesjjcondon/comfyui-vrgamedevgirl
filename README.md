@@ -181,3 +181,78 @@ comfyui-vrgamedevgirl/
 ## 📜 License
 
 This project is licensed under the MIT License.
+
+---
+
+## 🩺 Men’s Health: Transcript → Video (New)
+
+End-to-end plan to turn a 30–60s scientific transcript into a short educational video about men’s health, built to run inside ComfyUI with your RTX 3080.
+
+### What’s included here
+- New utility nodes:
+  - `VRGDG_ParseASSBeats`: load a `.ass` file and output beats JSON.
+  - `VRGDG_BuildStoryboard`: convert transcript/beats to a storyboard with per-shot prompts and strategies.
+  - `VRGDG_StoryboardToPromptList`: extract per-shot prompts from the storyboard for batch generation.
+- A simple SDXL stills workflow you can load in ComfyUI: `Workflows/comfyui/MensHealth_SDXL_Stills.json`.
+- Python helpers (optional outside ComfyUI): `lib/socials_adapter.py`, `lib/storyboard.py`, `lib/edit.py`, `lib/enhance.py`.
+
+### Models you’ll want to download
+- Checkpoints (place in `ComfyUI/models/checkpoints/`):
+  - `sd_xl_base_1.0.safetensors` (SDXL base) — required for stills
+  - Optional: `sd_xl_refiner_1.0.safetensors` (SDXL refiner)
+  - Optional (AnimateDiff): a SD 1.5 base like `v1-5-pruned-emaonly.safetensors`
+- Upscalers (place in `ComfyUI/models/upscale_models/`):
+  - `RealESRGAN_x4plus.pth` (photo)
+  - Optional: `RealESRGAN_x4plus_anime_6B.pth`
+- Interpolation (place in `ComfyUI/models/rife/`):
+  - `rife47.pth` (RIFE 4.x)
+- Optional identity/likeness (advanced):
+  - IP-Adapter FaceID: `ip-adapter-faceid-plus_sd15.safetensors`, `ip-adapter-faceid-plus_sdxl.safetensors`
+  - InstantID: `instantid.safetensors` + `antelopev2` face model folder
+  - Face swap: `inswapper_128.onnx` (InsightFace)
+- Optional image-to-video (if you install a SVD node):
+  - Diffusers folder: `stabilityai/stable-video-diffusion-img2vid-xt-1-1` → `ComfyUI/models/diffusers/stable-video-diffusion-img2vid-xt-1-1/`
+
+### Recommended custom nodes for ComfyUI
+- ComfyUI-Manager (to install everything easily)
+- Video Helper Suite (VHS) — combine frames → video
+- ESRGAN upscalers — built-in loader supports models above
+- RIFE interpolation node
+- AnimateDiff (for motion b‑roll)
+- Optional: IP-Adapter Plus, InstantID, InsightFace/ROOP for identity
+- Optional: SVD (Stable Video Diffusion) node
+
+### CUDA and Torch (RTX 3080)
+1. Confirm your CUDA toolkit/runtime:
+   - `nvidia-smi` (driver + runtime)
+   - `nvcc --version` (toolkit, if installed)
+2. Install PyTorch matching your CUDA:
+   - Visit pytorch.org/get-started and pick CUDA 11.8 or 12.1 for 3080.
+3. Install node dependencies for this repo:
+   - `pip install -r requirements.txt`
+
+Note: This repo doesn’t pin Torch to keep it compatible with your ComfyUI install. Install Torch once at the ComfyUI environment level.
+
+### Using the new nodes (inside ComfyUI)
+1. Transcript only path:
+   - Add `VRGDG_BuildStoryboard` → paste transcript → choose profile (Draft/Quality/Ultra), aspect, identity flag.
+   - Add `VRGDG_StoryboardToPromptList` → set `scene_count` (e.g., 8) and `index` (0 for first chunk).
+   - Feed the prompt outputs into your SDXL graph (e.g., `CLIPTextEncode` → `KSampler`).
+2. Existing video path using `/socials` outputs:
+   - Drop your `.ass` into disk.
+   - Add `VRGDG_ParseASSBeats` → provide `.ass` path → get beats JSON.
+   - Pipe the beats JSON into `VRGDG_BuildStoryboard` (optional transcript for context).
+   - Continue as above with `VRGDG_StoryboardToPromptList`.
+
+### Provided ComfyUI workflow template
+- Load `Workflows/comfyui/MensHealth_SDXL_Stills.json` and replace the prompt text or wire the prompt pins from `VRGDG_StoryboardToPromptList`.
+- For image‑to‑video, install an SVD node and follow its README to wire your SDXL stills into SVD. We’ll add a ready‑made SVD JSON once you confirm CUDA and which SVD node you prefer.
+
+### Unit tests (Python helpers)
+- Run: `pytest -q`
+- Tests cover `.ass` parsing and storyboard construction.
+
+### Quality profiles (RTX 3080)
+- Draft: SDXL stills at 768–1024, upscale to 1080p, 30→60 fps via RIFE.
+- Quality: SDXL stills 1024, mix short SVD/AnimateDiff shots at 576–720h, upscale to 1440p, RIFE 60 fps.
+- Ultra: More SVD segments per shot, two‑pass upscale toward 4K, identity on select shots.

@@ -1733,6 +1733,123 @@ class VRGDG_LoadAudioSplit_HUMO_Transcribe:
         return (meta, float(audio_total_duration), lyrics_text, *tuple(segments))
 
 
+############################################
+# New utility nodes for beats/storyboard
+############################################
+import json as _json
+
+
+class VRGDG_ParseASSBeats:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "ass_path": ("STRING", {"default": "./input.ass", "multiline": False}),
+            }
+        }
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("beats_json",)
+    FUNCTION = "run"
+    CATEGORY = "VRGDG/utils"
+
+    def run(self, ass_path: str):
+        from lib.socials_adapter import parse_ass_to_beats
+
+        beats = parse_ass_to_beats(ass_path)
+        return (_json.dumps(beats, ensure_ascii=False, indent=2),)
+
+
+class VRGDG_BuildStoryboard:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "transcript": ("STRING", {"multiline": True, "default": ""}),
+                "profile": (["Draft", "Quality", "Ultra"], {"default": "Quality"}),
+                "symbolic_ratio": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "aspect": (["16:9", "9:16"], {"default": "16:9"}),
+                "enable_identity": ("BOOLEAN", {"default": False}),
+            },
+            "optional": {
+                "beats_json": ("STRING", {"multiline": True, "default": ""}),
+            },
+        }
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("storyboard_json",)
+    FUNCTION = "run"
+    CATEGORY = "VRGDG/utils"
+
+    def run(self, transcript: str, profile: str, symbolic_ratio: float, aspect: str, enable_identity: bool, beats_json: str = ""):
+        from lib.storyboard import build_storyboard
+
+        beats = None
+        bj = (beats_json or "").strip()
+        if bj:
+            try:
+                beats = _json.loads(bj)
+            except Exception:
+                beats = None
+
+        sb = build_storyboard(
+            transcript=transcript,
+            beats=beats,
+            profile=profile,
+            symbolic_ratio=float(symbolic_ratio),
+            aspect=aspect,
+            enable_identity=bool(enable_identity),
+        )
+        return (_json.dumps(sb.to_dict(), ensure_ascii=False, indent=2),)
+
+
+class VRGDG_StoryboardToPromptList:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "storyboard_json": ("STRING", {"multiline": True, "default": ""}),
+                "scene_count": ("INT", {"default": 8, "min": 1, "max": 50}),
+                "index": ("INT", {"default": 0, "min": 0, "max": 999}),
+            }
+        }
+
+    @classmethod
+    def IS_DYNAMIC(cls):
+        return True
+
+    @classmethod
+    def get_output_types(cls, **kwargs):
+        count = int(kwargs.get("scene_count", 8))
+        return tuple(["STRING"] * count)
+
+    @classmethod
+    def get_output_names(cls, **kwargs):
+        count = int(kwargs.get("scene_count", 8))
+        return [f"prompt_{i+1}" for i in range(count)]
+
+    FUNCTION = "split"
+    CATEGORY = "VRGDG/utils"
+
+    def split(self, storyboard_json: str, scene_count: int = 8, index: int = 0, **kwargs):
+        try:
+            data = _json.loads(storyboard_json)
+        except Exception:
+            return tuple([""] * scene_count)
+
+        shots = data.get("shots", [])
+        start = index * scene_count
+        end = start + scene_count
+        selected = shots[start:end]
+        outputs = []
+        for s in selected:
+            prompt = str(s.get("prompt", "")).strip()
+            outputs.append(prompt)
+        while len(outputs) < scene_count:
+            outputs.append("")
+        return tuple(outputs)
+
+
 NODE_CLASS_MAPPINGS = {
      "FastFilmGrain": FastFilmGrain,
      "ColorMatchToReference": ColorMatchToReference,
@@ -1752,7 +1869,10 @@ NODE_CLASS_MAPPINGS = {
      "VRGDG_PostRunIndexStepper":VRGDG_PostRunIndexStepper,
      "VRGDG_GetRunIndexFromJson":VRGDG_GetRunIndexFromJson,
      "VRGDG_AudioCropTime":VRGDG_AudioCropTime,
-     "VRGDG_LoadAudioSplit_HUMO_Transcribe":VRGDG_LoadAudioSplit_HUMO_Transcribe
+     "VRGDG_LoadAudioSplit_HUMO_Transcribe":VRGDG_LoadAudioSplit_HUMO_Transcribe,
+     "VRGDG_ParseASSBeats": VRGDG_ParseASSBeats,
+     "VRGDG_BuildStoryboard": VRGDG_BuildStoryboard,
+     "VRGDG_StoryboardToPromptList": VRGDG_StoryboardToPromptList
 
 
 
@@ -1779,7 +1899,10 @@ NODE_DISPLAY_NAME_MAPPINGS = {
      "VRGDG_PostRunIndexStepper":"VRGDG_PostRunIndexStepper",
      "VRGDG_GetRunIndexFromJson":"VRGDG_GetRunIndexFromJson",
      "VRGDG_AudioCropTime":"VRGDG_AudioCropTime",
-     "VRGDG_LoadAudioSplit_HUMO_Transcribe":"VRGDG_LoadAudioSplit_HUMO_Transcribe"
+     "VRGDG_LoadAudioSplit_HUMO_Transcribe":"VRGDG_LoadAudioSplit_HUMO_Transcribe",
+     "VRGDG_ParseASSBeats": "VRGDG Parse .ASS to Beats",
+     "VRGDG_BuildStoryboard": "VRGDG Build Storyboard",
+     "VRGDG_StoryboardToPromptList": "VRGDG Storyboard → Prompt List"
 
   
    
