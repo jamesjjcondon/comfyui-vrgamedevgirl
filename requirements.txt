@@ -2,3 +2,6 @@ kornia
 librosa
 imageio
 torchcodec
+pysubs2
+openai>=1.0.0
+pytest

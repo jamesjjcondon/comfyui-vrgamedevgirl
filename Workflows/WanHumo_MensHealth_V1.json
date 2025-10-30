@@ -1,0 +1,14 @@
+{
+  "name": "WanHumo MensHealth V1",
+  "description": "Transcript → beats → storyboard → stills/short animations → enhance → compose",
+  "profiles": ["Draft", "Quality", "Ultra"],
+  "steps": [
+    "ingest_transcript_or_ass",
+    "extract_beats",
+    "build_storyboard",
+    "generate_assets (SDXL stills; optional SVD / AnimateDiff)",
+    "enhance (RealESRGAN upscale; RIFE interpolation)",
+    "compose (captions, music, titles)",
+    "export"
+  ]
+}
